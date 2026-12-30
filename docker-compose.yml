@@ -1,0 +1,43 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: iparty-app
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://iparty:iparty-password@db:5432/iparty
+      JWT_SECRET: change-this-jwt-secret-in-production
+      PORT: 8080
+    ports:
+      - "8090:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  db:
+    image: postgres:16-alpine
+    container_name: iparty-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: iparty
+      POSTGRES_USER: iparty
+      POSTGRES_PASSWORD: iparty-password
+    volumes:
+      - iparty-db-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iparty -d iparty"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  iparty-db-data:
