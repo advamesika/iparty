@@ -2,6 +2,7 @@ const path = require('path');
 const express = require('express');
 const { Pool } = require('pg');
 const router = require('./iparty');
+const aiRouter = require('./ai');
 
 const app = express();
 const db = new Pool({
@@ -12,6 +13,7 @@ const port = Number(process.env.PORT || 8080);
 app.disable('x-powered-by');
 app.use(express.json());
 app.use('/api', router);
+app.use(aiRouter);
 
 app.get('/healthz', async (_req, res) => {
   try {

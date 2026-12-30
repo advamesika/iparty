@@ -209,6 +209,17 @@
         .ticket-hero::after { position: absolute; left: -28px; bottom: -115px; width: 230px; height: 230px; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; box-shadow: 0 0 0 23px rgba(255,255,255,.03); content: ""; }
         .ticket-form { display: grid; gap: 12px; }
         .ticket-confirmation { padding: 15px; border-radius: 13px; background: rgba(131,224,170,.1); color: var(--green); font-size: 13px; line-height: 1.7; }
+        .ai-panel { margin-top: 18px; border-color: rgba(147,116,255,.28); background: linear-gradient(145deg,rgba(147,116,255,.08),rgba(25,22,43,.92)); }
+        .ai-panel h2 { margin-bottom: 6px; }
+        .ai-form { display: grid; gap: 12px; margin-top: 15px; }
+        .ai-form .form-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
+        .ai-output { margin-top: 15px; }
+        .ai-plan { display: grid; gap: 12px; }
+        .ai-plan-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+        .ai-plan-section { padding: 13px; border: 1px solid var(--line); border-radius: 13px; background: rgba(33,29,55,.7); }
+        .ai-plan-section h3 { margin-bottom: 8px; font-size: 14px; }
+        .ai-plan-section ul { display: grid; gap: 7px; margin: 0; padding-right: 18px; color: #d6d0e2; font-size: 12px; line-height: 1.55; }
+        .ai-error { color: var(--red); font-size: 13px; }
         .toast { position: fixed; z-index: 10; right: 50%; bottom: 88px; max-width: calc(100vw - 30px); padding: 12px 17px; border: 1px solid var(--line); border-radius: 12px; background: #2b2541; color: white; box-shadow: 0 10px 30px rgba(0,0,0,.3); font-size: 13px; transform: translateX(50%); }
         .bottom-nav { position: fixed; z-index: 5; right: 50%; bottom: 14px; display: flex; width: min(390px,calc(100vw - 28px)); align-items: center; justify-content: space-around; padding: 10px 15px; border: 1px solid rgba(255,255,255,.13); border-radius: 19px; background: rgba(28,24,46,.94); box-shadow: 0 10px 35px rgba(0,0,0,.38); backdrop-filter: blur(18px); transform: translateX(50%); }
         .bottom-nav button { display: flex; min-width: 68px; flex-direction: column; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 10px; }
@@ -267,6 +278,7 @@
             .weekday, .calendar-day { min-height: 35px; }
             .section-actions, .availability-actions { align-items: stretch; flex-direction: column; }
             .section-actions > *, .availability-actions > * { width: 100%; }
+            .ai-form .form-row, .ai-plan-grid { grid-template-columns: 1fr; }
         }
         @media (prefers-reduced-motion:reduce) {
             *,*::before,*::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
@@ -574,6 +586,21 @@
                     <p>בחרי ספק בכל תחום. לחיצה על עיגול תציג ספקים, דירוגים, מחירים וזמינות.</p></div><button class="text-button" type="button" data-action="dashboard">✕ יציאה</button></div>
                     <div class="form-row"><div class="field"><label for="event-name">איך קוראים למסיבה?</label><input id="event-name" maxlength="45" value="${esc(state.eventName)}" placeholder="למשל: לילה לבן על הגג"></div>
                     <div class="field"><label for="budget-readonly">התקציב שהוגדר למעלה</label><input id="budget-readonly" value="${money(state.budget)}" readonly></div></div>
+                    <section class="panel ai-panel">
+                        <span class="eyebrow">Gemini · עזרה ביצירת המסיבה</span>
+                        <h2>בואו נבנה תוכנית מסיבה</h2>
+                        <p class="subtext">Gemini יקבל את התקציב, הרעיון, האזור ומספר האורחים ויחזיר תוכנית מפורטת.</p>
+                        <form id="ai-party-form" class="ai-form">
+                            <div class="form-row">
+                                <div class="field"><label for="ai-budget">תקציב בש״ח</label><input id="ai-budget" name="budget" type="number" min="1" value="${state.budget}" required></div>
+                                <div class="field"><label for="ai-concept">רעיון למסיבה</label><input id="ai-concept" name="concept" minlength="3" required placeholder="לדוגמה: מסיבת קיץ על הגג"></div>
+                                <div class="field"><label for="ai-region">אזור</label><select id="ai-region" name="region"><option value="all" ${state.area==="all"?"selected":""}>כל הארץ</option><option value="צפון" ${state.area==="צפון"?"selected":""}>צפון</option><option value="מרכז" ${state.area==="מרכז"?"selected":""}>מרכז</option><option value="דרום" ${state.area==="דרום"?"selected":""}>דרום</option><option value="ירושלים" ${state.area==="ירושלים"?"selected":""}>ירושלים</option></select></div>
+                                <div class="field"><label for="ai-guests">מספר אורחים</label><input id="ai-guests" name="guestCount" type="number" min="1" step="1" value="50" required></div>
+                            </div>
+                            <button class="primary" type="submit">✨ יצירת תוכנית עם Gemini</button>
+                        </form>
+                        <div id="ai-plan-output" class="ai-output" aria-live="polite"></div>
+                    </section>
                     <div class="category-grid">${categories.map(category => { const selected=state.selected[category.id]; return `
                         <button type="button" class="category-card ${selected?"selected":""}" data-action="category" data-id="${category.id}">
                             <span class="category-circle" aria-hidden="true">${category.icon}</span><span class="category-name">${category.label}</span>
@@ -739,6 +766,43 @@
                 document.getElementById("login-password").value="";
                 showPage("home");
                 showToast("נכנסת לסביבת ההדגמה.");
+            });
+            document.addEventListener("submit",async event=>{
+                if(event.target.id!=="ai-party-form")return;
+                event.preventDefault();
+                const form=event.target;
+                const output=document.getElementById("ai-plan-output");
+                const submit=form.querySelector('button[type="submit"]');
+                const budget=Number(form.elements.budget.value);
+                const concept=form.elements.concept.value.trim();
+                const region=form.elements.region.value;
+                const guestCount=Number(form.elements.guestCount.value);
+                submit.disabled=true;
+                output.innerHTML="<p>Gemini בונה את תוכנית המסיבה…</p>";
+                try {
+                    const response=await fetch("/api/v1/ai/party-plan",{
+                        method:"POST",
+                        headers:{ "Content-Type":"application/json" },
+                        body:JSON.stringify({budget,concept,region,guestCount})
+                    });
+                    const data=await response.json();
+                    if(!response.ok)throw new Error(data.error?.message||"Failed to generate party plan.");
+                    const plan=data.plan||{};
+                    const allocation=(plan.budget_allocation||[]).map(item=>`<li>${esc(item.category)} · ${money(Number(item.estimated_cost)||0)} — ${esc(item.notes)}</li>`).join("");
+                    const vendorsList=(plan.recommended_vendors||[]).map(item=>`<li>${esc(item.category)} · ${esc(item.suggested_type)} · עד ${money(Number(item.max_price)||0)}</li>`).join("");
+                    const checklist=(plan.checklist||[]).map(item=>`<li>${esc(item.task)} · ${esc(item.days_before_event)} ימים לפני האירוע</li>`).join("");
+                    output.innerHTML=`<div class="ai-plan"><div><span class="eyebrow">תוכנית Gemini</span><h2>${esc(plan.event_title||"תוכנית מסיבה")}</h2><p>${esc(plan.concept_summary||"")}</p></div>
+                        <div class="ai-plan-grid">
+                            <section class="ai-plan-section"><h3>הקצאת תקציב</h3><ul>${allocation||"<li>לא התקבלה הקצאה.</li>"}</ul></section>
+                            <section class="ai-plan-section"><h3>ספקים מומלצים</h3><ul>${vendorsList||"<li>לא התקבלו ספקים.</li>"}</ul></section>
+                            <section class="ai-plan-section"><h3>מחיר כרטיס מומלץ</h3><p>${money(Number(plan.recommended_ticket_price)||0)}</p></section>
+                            <section class="ai-plan-section"><h3>רשימת משימות</h3><ul>${checklist||"<li>לא התקבלה רשימת משימות.</li>"}</ul></section>
+                        </div></div>`;
+                } catch(error) {
+                    output.innerHTML=`<p class="ai-error">${esc(error.message)}</p>`;
+                } finally {
+                    submit.disabled=false;
+                }
             });
             document.addEventListener("click",event=>{
                 const button=event.target.closest("[data-action]");if(!button||button.disabled)return;

@@ -8,6 +8,7 @@ services:
     environment:
       DATABASE_URL: postgres://iparty:iparty-password@db:5432/iparty
       JWT_SECRET: change-this-jwt-secret-in-production
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       PORT: 8080
     ports:
       - "8090:8080"
